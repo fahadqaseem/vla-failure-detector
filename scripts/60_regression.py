@@ -47,13 +47,14 @@ p.add_argument("--target", choices=["raw", "pooled", "gt20"], default="raw",
                help="raw = failure fraction at the checkpoint; pooled = failed / all replays over checkpoints k-1, k, k+1 (interim smoothing, "
                     "results/plan_nov22_gt20.md Step 4); gt20 = failed runs use the 20-replay truth (--gt20_dir), "
                     "same episodes and exclusions as raw")
+p.add_argument("--gt20_K", type=int, default=20, help="--target gt20: replays every checkpoint must have (completeness check; smoke test 4)")
 p.add_argument("--smoke", action="store_true", help="test run: 2 epochs, one cross-fit task")
 args = p.parse_args()
 if args.target == "gt20":  # first step: the 20-replay truth must be complete (70_gt20_complete.py writes the error to progress.md)
     import subprocess
     import sys
     if subprocess.run([sys.executable, "scripts/70_gt20_complete.py", "--targets", f"results/gt20/targets_{args.policy}.txt",
-                       "--dir", args.gt20_dir]).returncode:
+                       "--dir", args.gt20_dir, "--K", str(args.gt20_K)]).returncode:
         sys.exit("--target gt20: 20-replay truth incomplete, see results/gt20/progress.md")
 if args.smoke:
     args.epochs = 2

@@ -24,6 +24,7 @@ p.add_argument("--scans", nargs="+", default=["data/full_scans/*.json", "data/pe
 p.add_argument("--refine", default="data/week2_refine")
 p.add_argument("--a", type=float, default=1.65)
 p.add_argument("--b", type=float, default=0.0288)
+p.add_argument("--noise_std", type=float, default=0.05, help="scan setting to match (Pi0.5: 0)")
 p.add_argument("--hours", type=float, default=12)
 p.add_argument("--out", default="results/gt20/progress.md")
 args = p.parse_args()
@@ -32,7 +33,7 @@ now = time.time()
 scans = {}
 for f in [f for g in args.scans for f in glob.glob(g)]:
     s = json.load(open(f))
-    if "successes" in s and s["params"].get("noise_std") == 0.05:
+    if "successes" in s and s["params"].get("noise_std") == args.noise_std:
         scans[s["episode_id"]] = s
 extra = defaultdict(dict)
 for f in glob.glob(os.path.join(args.refine, "*.json")):
