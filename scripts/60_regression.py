@@ -11,6 +11,8 @@ Models:
   safe_mlp          features_mean -> linear 256 -> ReLU -> linear -> sigmoid
   safe_lstm         PCA 128 of features_mean -> LSTM 128 over the run so far -> linear -> sigmoid
   gru_physvla_frac  GRU 64 over the last 8 queries of [physical signals, PCA 128 of features_mean] -> linear -> sigmoid
+  gru_act_frac      GRU 64 over the last 8 queries of FailureSpot's 6 action-consistency values (76_action_consistency.py) -> linear
+                    -> sigmoid; Pi0.5 only (OFT: not applicable, one prediction per step; results/plan_dec05_benchmark.md amendment 2)
   baselines         const (training mean), progress_iso and timer_iso (steps-since-progress / policy step -> isotonic regression)
 
 Writes OUT/{model}/s{seed}/g{G}.json: per held-out episode the steps, targets, K, predictions and t_pnr under the 50% and 70% rules, plus
@@ -32,7 +34,7 @@ from sklearn.isotonic import IsotonicRegression
 
 p = argparse.ArgumentParser()
 p.add_argument("--policy", choices=["oft", "pi05"], required=True)
-p.add_argument("--model", required=True, choices=["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "baselines"])
+p.add_argument("--model", required=True, choices=["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "gru_act_frac", "baselines"])
 p.add_argument("--held_out", type=int, required=True, help="task held out (0 to 9)")
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--out", required=True)
@@ -49,7 +51,10 @@ p.add_argument("--target", choices=["raw", "pooled", "gt20"], default="raw",
                     "same episodes and exclusions as raw")
 p.add_argument("--gt20_K", type=int, default=20, help="--target gt20: replays every checkpoint must have (completeness check; smoke test 4)")
 p.add_argument("--smoke", action="store_true", help="test run: 2 epochs, one cross-fit task")
+p.add_argument("--act_dir", default="data/pi05/action_consistency", help="gru_act_frac: per-episode action-consistency values")
 args = p.parse_args()
+if args.model == "gru_act_frac" and args.policy != "pi05":
+    raise SystemExit("gru_act_frac: Pi0.5 only (OpenVLA-OFT predicts one action per step, so there is no consistency to measure)")
 if args.target == "gt20":  # first step: the 20-replay truth must be complete (70_gt20_complete.py writes the error to progress.md)
     import subprocess
     import sys
@@ -168,6 +173,10 @@ def load_episodes(policy):
             source="perturbed" if "perturbed" in ep.files else "natural",
             feat=ep["features_mean"].astype(np.float32), phys=phys,
             progress=steps_since_progress(ep["eef"][q]), timer=q.astype(np.float32)))
+        if args.model == "gru_act_frac":
+            act = np.load(os.path.join(args.act_dir, eid + ".npz"))["x"].astype(np.float32)
+            assert len(act) == len(q), eid
+            episodes[-1]["act"] = act
     n.update(kept_episodes=len(episodes), kept_failures=sum(not e["success"] for e in episodes),
              kept_successes=sum(e["success"] for e in episodes), known_points=int(sum((~np.isnan(e["target"])).sum() for e in episodes)))
     return episodes, n
@@ -212,6 +221,8 @@ class LSTMNet(torch.nn.Module):
 def per_query_input(model, e, pca):
     if model == "gru_phys_frac":
         return e["phys"]
+    if model == "gru_act_frac":
+        return e["act"]
     if model == "gru_physvla_frac":
         return np.concatenate([e["phys"], pca.transform(e["feat"]).astype(np.float32)], 1)
     if model == "safe_lstm":

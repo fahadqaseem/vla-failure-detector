@@ -24,7 +24,7 @@ p.add_argument("--out", default="results/regression_v2/plots")
 p.add_argument("--policies", nargs="+", default=["oft", "pi05"])
 p.add_argument("--seed", type=int, default=0)
 args = p.parse_args()
-MODELS = ["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "const", "progress_iso", "timer_iso"]
+MODELS = ["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "gru_act_frac", "const", "progress_iso", "timer_iso"]
 NAMES = {"oft": "OpenVLA-OFT", "pi05": "Pi0.5"}
 os.makedirs(args.out, exist_ok=True)
 

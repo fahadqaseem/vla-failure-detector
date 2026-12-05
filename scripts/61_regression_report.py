@@ -30,7 +30,7 @@ p.add_argument("--main_name", default="main.md", help="file name of the main tab
 p.add_argument("--note", default="", help="extra paragraph under the main table title (e.g. what the target is)")
 p.add_argument("--min_groups", type=int, default=10, help="held-out tasks a run needs to be reported (smoke test: 1)")
 args = p.parse_args()
-LEARNED = ["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac"]
+LEARNED = ["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "gru_act_frac"]
 MODELS = LEARNED + ["const", "progress_iso", "timer_iso"]
 NAMES = {"oft": "OpenVLA-OFT", "pi05": "Pi0.5"}
 
