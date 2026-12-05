@@ -6,6 +6,8 @@ A checkpoint passes if the largest arm difference (6 dims, 8 actions) is at most
 commands are equal. A run passes if every checkpoint passes.
 
 python scripts/75_action_gate.py --runs t09_e25_n0 t05_e20_p0 --controls t00_e00_p0_s1 t04_e00_p0_s2
+python scripts/75_action_gate.py --runs_file results/gt20/targets_oft.txt --shard 0 --nshards 17 --out data/benchmark_gate/shard_00
+  (amendment 3: every OFT failed run of regression v2, run i of the sorted list goes to shard i % nshards)
 """
 
 import argparse
@@ -20,11 +22,17 @@ import numpy as np  # noqa: E402
 from pnr.sim import MODEL_FAMILY, Policy, make_task, process_action, restore_query  # noqa: E402
 
 p = argparse.ArgumentParser()
-p.add_argument("--runs", nargs="+", required=True)
+p.add_argument("--runs", nargs="+", default=[])
+p.add_argument("--runs_file", default=None, help="text file, one episode path or id per line (added to --runs)")
+p.add_argument("--shard", type=int, default=0)
+p.add_argument("--nshards", type=int, default=1)
 p.add_argument("--controls", nargs="+", default=[])
 p.add_argument("--tol", type=float, default=0.05)
 p.add_argument("--out", default="results/benchmark/action_gate")
 args = p.parse_args()
+if args.runs_file:
+    args.runs += [os.path.splitext(os.path.basename(x.strip()))[0] for x in open(args.runs_file) if x.strip()]
+args.runs = sorted(set(args.runs))[args.shard::args.nshards]
 
 policy = Policy()
 res = {}
