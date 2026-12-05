@@ -96,6 +96,47 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
   plot per run (VLM probability vs step with the 20-replay failure fraction, t_pnr 50 / 70 and the automatic events), in
   results/benchmark/vlm_pilot/. Pilot only, no scale-up.
 
+## Amendment 3 (Dec 5, next round; written before these jobs)
+
+### A. Replay-gate check on every OFT failed run of regression v2, then the OFT 20-replay regression without the failing runs
+
+- Runs: the 136 OFT failed runs of regression v2 (results/gt20/targets_oft.txt; t09_e25_n0, t05_e20_p0 and the two controls are among
+  them and are checked again, which also shows whether the check reproduces). Same check as amendment 2 A (`scripts/75_action_gate.py`,
+  tolerance 0.05 on the 6 arm dims, same gripper commands), now with `--runs_file` and `--shard i --nshards 17` (8 runs per L40S job,
+  `slurm/bench_gate_all.sbatch`), output data/benchmark_gate/shard_XX.json.
+- `scripts/77_benchmark_exclusions.py` reads every gate json (amendment 2 file first, shards after; a later file wins for the same run,
+  and any run whose verdict differs between files is printed and written to the summary). exclusions.csv gets two new columns,
+  first_failing_step and max_arm_diff, for every excluded run. The frame rows stay as they are. Summary of all 136 in
+  results/benchmark/action_gate_all.md (per run: checkpoints, failing, first failing step, largest arm difference, lowest hidden cosine).
+- Regression rerun: `60_regression.py --exclude_runs results/benchmark/exclusions.csv` drops every scope "run" row of that policy from
+  training and evaluation (counted as "excluded by the replay-gate check"). Otherwise identical to results/gt20/main.md: OFT, --target
+  gt20, every model (baselines seed 0; gru_phys_frac, safe_lin, safe_mlp, safe_lstm, gru_physvla_frac seeds 0 to 4), 10 held-out tasks,
+  output data/gt20_gated/regression. Report with 61 / 62 into results/benchmark/oft_gated/ (main.md, seeds.md, backup.md, per_task.md,
+  plots_reg/). `scripts/79_compare_tables.py` writes results/benchmark/main_oft_gated.md: the gated main table, then old vs new per model
+  (MSE (i) / (ii) / (iii), Spearman pooled and per episode, backup timely 50 / 70 and false alarms, kept failures), old = results/gt20/.
+- If no run fails the check, the regression is not rerun and main_oft_gated.md says so.
+
+### B. gru_act_frac next to the other Pi0.5 models
+
+- MSE on failed runs (i) and on successes (ii) and the alarm view are already in results/benchmark/action_regression/main.md, seeds.md and
+  backup.md (job 43610761). `scripts/79_compare_tables.py --summary` puts them in one table per Pi0.5 model,
+  results/benchmark/action_regression/summary.md: MSE (i) / (ii) / (iii) seed 0, mean over seeds 0 to 4, and the backup.md columns
+  (timely 50 / 70, false alarms on successes, alpha 0.025). No new runs.
+
+### C. VLM pilot v2: yes/no token probability (`scripts/80_vlm_yesno.py`, 1 L40S)
+
+- Same model (Qwen2.5-VL-7B-Instruct, bf16), same 10 OFT runs, same front + wrist frames, zero shot, no tuning, frames in
+  exclusions.csv skipped. One forward pass per query (no sampling); score from the logits of the first answer token.
+- Both prompts start with the same fixed context sentence, so that the task text is given in both:
+  'The two images show a robot arm doing this task: "<task>". The first image is from a camera facing the robot, the second from a
+  camera on the robot's wrist.' followed by
+  (a) "Will the robot still complete the task: <task>? Answer Yes or No."  score = 1 - P(Yes)
+  (b) "Has the robot made a mistake it cannot recover from? Answer Yes or No."  score = P(Yes)
+  P(Yes) = exp(l_Yes) / (exp(l_Yes) + exp(l_No)), l = logit of the tokens "Yes" and "No" (each one token in Qwen's vocabulary, checked).
+- Report per prompt (results/benchmark/vlm_yesno/): seconds per query, share of queries whose top token is Yes or No, MSE vs the 20-replay
+  truth (failed runs at their checkpoints; successes target 0 at every query, as in the regression), MSE on failed and on successful runs
+  separately, mean score on failed vs successful runs, and one plot per run with both prompts (as the v1 plots). Pilot only, no scale-up.
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.
