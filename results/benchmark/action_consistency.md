@@ -1,6 +1,16 @@
 # Action consistency: what exists and what a rerun on the 20-replay labels needs (plan_dec05_benchmark.md, step 3)
 
-Inventory only, Dec 5 2026. Nothing was run for this file.
+## Decision (Fahad, Dec 5; plan amendment 2, B)
+
+- OpenVLA-OFT: NOT APPLICABLE. Its action head is deterministic (L1 regression) and predicts exactly the 8 actions it executes. Chunks
+  never overlap, so no step is ever predicted twice and there is nothing to compare; the earlier H = K = 1 fallback (distance between
+  successive first actions, 8 steps apart) measures motion, not consistency, and is not used.
+- Pi0.5: FailureSpot's own action features computed at every query from the 50-step chunk files (76_action_consistency.py, execution
+  horizon 8, EMA beta 0.8): data/pi05/action_consistency/, 1288 episodes (job 43610754). They feed the new regression model gru_act_frac
+  (60_regression.py) on the 20-replay score; results in results/benchmark/action_regression/.
+- FailureSpot's 0/1 output stays for the actual-failure target, once the manual labels exist.
+
+Inventory below written Dec 5 2026 before the decision (nothing was run for it).
 
 ## Code that exists
 
