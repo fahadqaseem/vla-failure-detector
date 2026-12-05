@@ -55,6 +55,47 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
   which also checks reproducibility (results/benchmark/render_repro.md).
 - Clips are committed after all (Fahad's rule: no video over 50 MB; earlier clip sets are in git too): 173 files, the largest 1.4 MB.
 
+## Amendment 2 (Dec 5, Fahad's decisions on the benchmark items; written before these jobs)
+
+### A. Replay-gate check of the two diverging OFT runs (`scripts/75_action_gate.py`, 1 L40S)
+
+- Runs: t09_e25_n0 and t05_e20_p0. Controls (same check, to show the scale): the first failed run in sorted order with replay drift
+  below 0.05 mm in task 0 and in task 4: t00_e00_p0_s1, t04_e00_p0_s2.
+- At every recorded query (every 8 steps): restore_query, then the OFT policy (no noise) gives its 8 actions (processed as in rollout);
+  compare with the recorded actions at those 8 steps, and the hidden state (mean over the 56 action tokens) with the recorded features_mean.
+- A checkpoint passes if the largest difference over the 6 arm dimensions of the 8 actions is at most 0.05 (the replay noise sigma) and
+  the 8 gripper commands are the same. A run passes if every checkpoint passes. Output results/benchmark/action_gate.md and .json.
+- `scripts/77_benchmark_exclusions.py` writes results/benchmark/exclusions.csv: every failed run as scope "run" with the reason (first
+  failing checkpoint), and every query frame whose chunk drift (drift_q_mm) is over 1 mm as scope "frame" (the 104 OFT frames), so
+  that the VLM evaluation skips them.
+
+### B. Action consistency
+
+- OpenVLA-OFT: not applicable. Its action head is deterministic (L1 regression) and predicts exactly the 8 actions it executes, so chunks
+  never overlap and there is no second prediction of the same step to compare.
+- Pi0.5: `scripts/76_action_consistency.py` computes FailureSpot's own action features (`failurespot.signals.compute_action_signals`,
+  code unchanged) from the existing chunk files data/pi05/chunks/<eid>.npz (50 predicted actions per query): execution horizon 8 (Pi0.5
+  executes 8 of 50), EMA beta 0.8 (its pi0.yaml). Six values per query, as its action probe: consistency (overlap of the previous
+  chunk's unexecuted part with the new chunk), full and executed magnitude, and the EMA of each. Output data/pi05/action_consistency/.
+- New model in 60_regression.py, `gru_act_frac`: GRU 64 over the last 8 queries of these 6 values -> linear -> sigmoid (as gru_phys_frac,
+  only the inputs differ). Pi0.5 only, 20-replay target (--target gt20), leave one task out, seeds 0 to 4, same episodes; report with
+  61 / 62 for every Pi0.5 model (existing runs in data/gt20/regression/pi05 plus the new one) in results/benchmark/action_regression/.
+- FailureSpot's 0/1 output stays for the actual-failure target (a); it runs once the manual labels exist, not now.
+
+### C. VLM pilot (`scripts/78_vlm_pilot.py`, 1 L40S, env ~/envs/pi, transformers 4.53.3)
+
+- Model: Qwen/Qwen2.5-VL-7B-Instruct (Apache 2.0, 16.6 GB in bf16, fits one L40S), zero shot, greedy decoding, at most 20 new tokens.
+- Runs (default_rng(0), 5 failed runs and 5 successes among the OFT runs of data/benchmark_frames with no frame over 1 mm drift):
+  failed t00_e33_p0_s2, t00_e42_n0, t01_e48_p0_s2, t04_e39_p0, t06_e43_p0; successes t04_e05_p0_s1, t04_e29_p0_s2, t04_e37_p0,
+  t06_e39_n0, t07_e23_n0.
+- At every query step: the front and wrist frames (upright, 256 x 256) and this fixed prompt (no step number, so the model cannot count time):
+  "The two images show a robot arm doing this task: "<task>". The first image is from a camera facing the robot, the second from a camera
+  on the robot's wrist. Looking at the current scene, how likely is it that the robot will fail to complete the task from this moment on?
+  Reply with one number between 0 and 1 (0 = it will surely succeed, 1 = it will surely fail) and nothing else."
+- Parse: the first number in the reply ("x%" counts as x / 100); valid if between 0 and 1. Report: seconds per query, parse rate, and one
+  plot per run (VLM probability vs step with the 20-replay failure fraction, t_pnr 50 / 70 and the automatic events), in
+  results/benchmark/vlm_pilot/. Pilot only, no scale-up.
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.
