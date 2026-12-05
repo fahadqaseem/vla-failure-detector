@@ -132,7 +132,9 @@ for pol in args.policies:
     lines += [f"## {NAMES[pol]}", "",
               f"Kept: {c['kept_episodes']} episodes ({c['kept_failures']} failures, {c['kept_successes']} successes), {c['known_points']} known "
               f"points. Excluded failures: {c['precheck_recoverable']} recoverable by pre-check, {c['scan_recoverable']} scanned and recoverable "
-              f"(50% rule), {c['unscanned_failures']} unscanned (no target). Hidden states present in every kept episode.", "",
+              f"(50% rule), {c['unscanned_failures']} unscanned (no target)"
+              + (f", {c['gate_excluded']} failing the replay-gate check (results/benchmark/exclusions.csv)" if "gate_excluded" in c else "")
+              + ". Hidden states present in every kept episode.", "",
               "| model | MSE (i) fail | MAE (i) | MSE (ii) succ | MAE (ii) | MSE (iii) all | MAE (iii) | Spearman fail pooled | per episode (n) |",
               "|---|---|---|---|---|---|---|---|---|"]
     for m in MODELS:

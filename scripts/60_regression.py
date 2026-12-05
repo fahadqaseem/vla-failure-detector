@@ -22,6 +22,7 @@ python scripts/60_regression.py --policy pi05 --model gru_phys_frac --held_out 0
 """
 
 import argparse
+import csv
 import glob
 import json
 import os
@@ -50,6 +51,8 @@ p.add_argument("--target", choices=["raw", "pooled", "gt20"], default="raw",
                     "results/plan_nov22_gt20.md Step 4); gt20 = failed runs use the 20-replay truth (--gt20_dir), "
                     "same episodes and exclusions as raw")
 p.add_argument("--gt20_K", type=int, default=20, help="--target gt20: replays every checkpoint must have (completeness check; smoke test 4)")
+p.add_argument("--exclude_runs", default=None, help="CSV (results/benchmark/exclusions.csv): drop every scope 'run' row of this policy "
+                                                     "from training and evaluation (amendment 3 of results/plan_dec05_benchmark.md)")
 p.add_argument("--smoke", action="store_true", help="test run: 2 epochs, one cross-fit task")
 p.add_argument("--act_dir", default="data/pi05/action_consistency", help="gru_act_frac: per-episode action-consistency values")
 args = p.parse_args()
@@ -129,11 +132,18 @@ def load_episodes(policy):
         if pc["verdict"] == "recoverable (pre-check)":
             precheck_rec.add(pc["episode_id"])
     episodes, n = [], dict(precheck_recoverable=0, scan_recoverable=0, unscanned_failures=0, induced=0)
+    gate_out = set()
+    if args.exclude_runs:
+        gate_out = {r["episode"] for r in csv.DictReader(open(args.exclude_runs)) if r["policy"] == policy and r["scope"] == "run"}
+        n["gate_excluded"] = 0
     for f in sorted(f for g in ep_globs for f in glob.glob(g)):
         ep = np.load(f, allow_pickle=True)
         eid = os.path.splitext(os.path.basename(f))[0]
         if bool(ep["induced"]):
             n["induced"] += 1
+            continue
+        if eid in gate_out:
+            n["gate_excluded"] += 1
             continue
         success, scan = bool(ep["success"]), scans.get(eid)
         if not success and eid in precheck_rec:
