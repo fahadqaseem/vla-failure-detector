@@ -7,7 +7,8 @@ redundant reset), so drift never builds up over more than 8 steps. The image at 
 Failed runs (results/gt20/targets_<policy>.txt): full-episode clip (front + wrist, step caption, t_pnr 50 / 70 and automatic events on a
 timeline bar) and frames at every query step. Successes: frames only, per task as many as the task has failed runs, drawn with
 default_rng(0) from the sorted regression v2 successes (ids written to results/benchmark/frame_successes_<policy>.txt).
-Frames: data/benchmark_frames/<policy>/<eid>.npz, every image lossless WebP, upright (format and loader in pnr/frames.py).
+Frames: data/benchmark_frames/<policy>/<eid>.npz, every image lossless WebP, upright (format and loader in pnr/frames.py), with
+drift_q_mm: the largest replayed vs recorded eef distance over the chunk that produced each query's image.
 An episode whose files exist is skipped, so a requeued job resumes. --shard / --nshards split the list over array tasks.
 
 PNR_POLICY=pi05 python scripts/72_benchmark_render.py --policy pi05
@@ -35,6 +36,8 @@ p.add_argument("--frames", default="data/benchmark_frames")
 p.add_argument("--smoke", action="store_true", help="one failed run and one success only")
 p.add_argument("--shard", type=int, default=0, help="this job takes episodes shard, shard + nshards, ... of the list")
 p.add_argument("--nshards", type=int, default=1)
+p.add_argument("--no_clips", action="store_true", help="frames only (clips already written)")
+p.add_argument("--compare", default=None, help="folder of an earlier frames run: report whether the images are identical")
 args = p.parse_args()
 assert os.environ.get("PNR_POLICY", "oft") == args.policy, "set PNR_POLICY to the policy"
 
@@ -120,7 +123,7 @@ for n, (kind, f) in enumerate(todo):
         eid = os.path.splitext(os.path.basename(f))[0]
         out = os.path.join(args.frames, args.policy, eid + ".npz")
         clip_path = os.path.join(args.clips, f"{args.policy}_{eid}.mp4")
-        if os.path.exists(out) and (kind == "success" or os.path.exists(clip_path)):
+        if os.path.exists(out) and (kind == "success" or args.no_clips or os.path.exists(clip_path)):
             print(f"{kind} {eid}: done before, skipped", flush=True)  # a requeued job resumes
             continue
         ep = dict(np.load(f, allow_pickle=True))
@@ -132,11 +135,14 @@ for n, (kind, f) in enumerate(todo):
         assert all(s % CHUNK == 0 for s in steps)
         obs = restore_query(env, ep, 0)
         front, wrist, clip, drift = [], [], [], 0.0
+        drift_q, chunk = [], 0.0  # drift_q[k]: largest eef difference over the chunk that led to query k (0 at query 0)
         r = cand.get(eid)
         evs = events_of(r) if r else []
         for t in range(t_end):
             if t in steps:
                 qi = steps.index(t)
+                drift_q.append(chunk)
+                chunk = 0.0
                 if qi > 0:  # put the exact saved state back (as restore_query does after replaying the chunk)
                     e = env.env
                     e.sim.set_state_from_flattened(ep["query_states"][qi])
@@ -145,18 +151,26 @@ for n, (kind, f) in enumerate(todo):
                     e.robots[0].gripper.current_action = np.array(ep["query_grippers"][qi], dtype=np.float64).copy()
                 front.append(obs["agentview_image"][::-1, ::-1].copy())
                 wrist.append(obs["robot0_eye_in_hand_image"][::-1, ::-1].copy())
-            if kind == "fail":
+            if kind == "fail" and not args.no_clips:
                 img = np.ascontiguousarray(np.concatenate([obs["agentview_image"][::-1, ::-1], obs["robot0_eye_in_hand_image"][::-1, ::-1]], 1))
                 clip.append(overlay(img, t, t_end, r, evs, f"{eid} ({args.policy}, task {task}): {desc}"))
             obs, _, _, _ = env.step(ep["actions"][t].tolist())
-            drift = max(drift, float(np.linalg.norm(obs["robot0_eef_pos"] - ep["eef"][t])) * 1000)
-        assert len(front) == len(steps), eid
+            d_mm = float(np.linalg.norm(obs["robot0_eef_pos"] - ep["eef"][t])) * 1000
+            drift, chunk = max(drift, d_mm), max(chunk, d_mm)
+        assert len(front) == len(steps) == len(drift_q), eid
         fb, fo = pack(front)
         wb, wo = pack(wrist)
         assert np.array_equal(unpack(fb, fo, 0), front[0]) and np.array_equal(unpack(wb, wo, len(wrist) - 1), wrist[-1]), "not lossless"
         np.savez(out + ".tmp.npz", steps=np.array(steps), front_bytes=fb, front_offsets=fo, wrist_bytes=wb, wrist_offsets=wo,
-                 success=kind == "success", drift_mm=drift)
-        msg = f"{kind} {eid}: {len(front)} query frames ({(len(fb) + len(wb)) / 1e6:.1f} MB), replay vs recorded eef max {drift:.2f} mm"
+                 success=kind == "success", drift_mm=drift, drift_q_mm=np.array(drift_q))
+        msg = (f"{kind} {eid}: {len(front)} query frames ({(len(fb) + len(wb)) / 1e6:.1f} MB), replay vs recorded eef max {drift:.2f} mm, "
+               f"query frames after a chunk over 1 mm: {sum(v > 1 for v in drift_q)}")
+        old = os.path.join(args.compare, args.policy, eid + ".npz") if args.compare else None
+        if old and os.path.exists(old):
+            o = np.load(old)
+            same = all(np.array_equal(unpack(fb, fo, i), unpack(o["front_bytes"], o["front_offsets"], i))
+                       and np.array_equal(unpack(wb, wo, i), unpack(o["wrist_bytes"], o["wrist_offsets"], i)) for i in range(len(steps)))
+            msg += f", identical to {args.compare}: {same}"
         if clip:
             imageio.mimsave(clip_path + ".tmp.mp4", clip, fps=20, quality=6)
             os.replace(clip_path + ".tmp.mp4", clip_path)

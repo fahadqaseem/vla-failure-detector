@@ -47,6 +47,14 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
 4. VLM baselines (report only): availability of AHA (arXiv 2410.00371) and ARMOR, "Self-Refining Vision Language Model for Robotic
    Failure Detection and Reasoning" (arXiv 2602.12405): weights, license, GPU memory. results/benchmark/vlm_models.md.
 
+## Amendment (Dec 5, after the render jobs)
+
+- Frames are stored as lossless WebP (pnr/frames.py), not raw npz arrays: same pixels, about half the size (smoke test 43606407).
+- Every frame file also holds drift_q_mm, the largest replayed vs recorded eef distance over the chunk that produced each query's image,
+  so frames whose image may differ from what the policy saw can be flagged. To add it, the frames were rendered a second time (frames only),
+  which also checks reproducibility (results/benchmark/render_repro.md).
+- Clips are committed after all (Fahad's rule: no video over 50 MB; earlier clip sets are in git too): 173 files, the largest 1.4 MB.
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.

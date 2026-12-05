@@ -7,5 +7,4 @@ __pycache__/
 *.pyc
 .pytest_cache/
 results/clips/
-results/benchmark/clips/
 data/benchmark_frames/
