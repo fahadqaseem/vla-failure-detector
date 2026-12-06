@@ -35,3 +35,18 @@ Seed 0 unless marked; seeds = mean over seeds 0 to 4 (seeds.md); alarms from bac
 | progress_iso | 0.5023 -> 0.5273 | 0.0126 -> 0.0107 | 0.1128 -> 0.1036 |  | 0.0695 -> 0.0592 | 0.2803 (120) -> 0.2791 (102) | 9 of 71 (13%) -> 8 of 57 (14%) | 13 of 88 (15%) -> 12 of 73 (16%) | 25 of 1071 (0.023) -> 23 of 1071 (0.021) |
 | timer_iso | 0.3851 -> 0.4167 | 0.0230 -> 0.0207 | 0.0971 -> 0.0920 |  | 0.3931 -> 0.3696 | 0.7253 (120) -> 0.7192 (102) | 3 of 71 (4%) -> 2 of 57 (4%) | 6 of 88 (7%) -> 5 of 73 (7%) | 47 of 1071 (0.044) -> 61 of 1071 (0.057) |
 | noise floor | 0.0032 -> 0.0030 | 0.0001 | 0.0007 -> 0.0006 |  |  |  |  |  |  |
+
+## Which conclusions hold in both tables (116 gated = main, 136 = sensitivity)
+
+Written by hand on Dec 6 (amendment 4 A) from the two tables above; no new numbers. Both tables are kept: this file (116) and results/gt20/main.md (136).
+
+Hold in both:
+- Ranking by MSE (iii) over all points is identical in both, best to worst: gru_phys_frac, gru_physvla_frac, timer_iso, progress_iso, safe_lstm, const, safe_mlp, safe_lin. gru_phys_frac is lowest in both (0.0623 at 136, 0.0493 at 116), and only gru_phys_frac and gru_physvla_frac beat the timer check.
+- On failed runs (MSE (i)) safe_lin is lowest and gru_physvla_frac second in both; every model stays far above the noise floor (0.0032 / 0.0030).
+- timer_iso has the highest Spearman per episode in both (0.7253 / 0.7192): within a failed run, step count still orders the risk better than any learned model.
+- Timely alarms stay low for every model in both (at most 33% under the 70% rule, at most 23% under the 50% rule); safe_lin is best under the 70% rule and safe_lstm under the 50% rule in both.
+
+Do not hold in both:
+- Fewest false alarms among non-constant models: gru_phys_frac at 136 (13 of 1071, 0.012), progress_iso at 116 (23 of 1071, 0.021; gru_phys_frac 27 of 1071, 0.025).
+- Highest pooled Spearman on failed runs: gru_physvla_frac at 136 (0.5424), gru_phys_frac at 116 (0.5210 vs 0.5207, a tie).
+- Third on failed-run MSE: safe_mlp at 136 (0.2279 vs gru_phys_frac 0.2338), gru_phys_frac at 116 (0.2107 vs safe_mlp 0.2569).
