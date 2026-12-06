@@ -137,6 +137,48 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
   truth (failed runs at their checkpoints; successes target 0 at every query, as in the regression), MSE on failed and on successful runs
   separately, mean score on failed vs successful runs, and one plot per run with both prompts (as the v1 plots). Pilot only, no scale-up.
 
+## Amendment 4 (Dec 6, next round; written before these jobs)
+
+### A. Do the 20 gate failures line up with hardware? (`scripts/81_gate_hardware.py`, `slurm/bench_gate_alh6.sbatch`)
+
+- What is known before any job (from sacct and git, checked Dec 6): the 136 runs come from three collection arrays, all on node alh6,
+  NVIDIA L40S: natural 40618606 (Oct 18, 03:25 to 04:30), perturbed 40624750 (Oct 19, 17:17 to 18:22), perturbed_v2 40741831 (Oct 23,
+  07:33 to 09:02); every episode file's modification time falls inside its array's window. Natural episodes were collected BEFORE the
+  deterministic GPU kernels were switched on (commit 368cf8b, Oct 19 09:40); perturbed and perturbed_v2 after. The gate check (43613917)
+  ran on alh2, alh3, alh4, alh5 (all L40S), none on alh6. So GPU type is the same everywhere (L40S); the node and the determinism setting
+  at collection differ.
+- Table per run (81_gate_hardware.py, from sacct, git and the gate jsons; no GPU): data set, collection array task, node and GPU,
+  deterministic kernels at collection (yes / no), gate node and GPU, gate verdict. Counts of FAIL by collection node / GPU, gate node,
+  determinism at collection, data set and task, with Fisher exact p-values (scipy) for the 2 x 2 splits (determinism, and each gate node
+  vs the rest).
+- Rerun on the collection node: the same check (75_action_gate.py, tolerance 0.05, same gripper) pinned to alh6 (--nodelist alh6, L40S)
+  for the 20 failing runs and 20 passing runs drawn with numpy default_rng(0) from the 116 passing (sorted ids), list in
+  results/benchmark/gate_rerun_runs.txt; 5 shards of 8 runs, output data/benchmark_gate_alh6/. Reported: verdict on alh2 to alh5 vs on
+  alh6 for each of the 40 runs, and how many failing runs pass and how many passing runs fail on alh6. Output results/benchmark/gate_hardware.md.
+- The exclusion list does NOT change in this round, whatever the rerun shows (Fahad decides afterwards). Both tables stay:
+  results/benchmark/main_oft_gated.md (116 runs, main) and results/gt20/main.md (136 runs, sensitivity). A short note at the end of
+  main_oft_gated.md says which conclusions hold in both (read from the two tables in that file; no new numbers).
+
+### B. VLM with a 4-frame history (`scripts/82_vlm_history.py`, 1 L40S per model)
+
+- Same 10 OFT runs and frames as amendments 2 C and 3 C, zero shot, one forward pass per query, P(Yes) renormalised over the "Yes" and "No"
+  tokens at the first answer token, frames in exclusions.csv skipped.
+- Input at each query step: the current and the 3 previous query frames (every 8 steps; fewer at the start of a run, no padding), oldest
+  first, front then wrist for each moment (up to 8 images), then the text. Fixed context sentence:
+  'The images show a robot arm doing this task: "<task>". They are the most recent moments of the run (up to 4, 8 policy steps apart),
+  oldest first; for each moment the first image is from a camera facing the robot and the second from a camera on the robot's wrist.'
+  followed by one of two fixed questions:
+  (c) actual failure (AHA setting): "Has the robot already failed at the task: <task>? Answer Yes or No."  score = P(Yes)
+  (b) point of no return: "Has the robot made a mistake it cannot recover from? Answer Yes or No."  score = P(Yes)
+- Report per model and question (results/benchmark/vlm_history/<model>/): seconds per query, share of queries whose top token is Yes or
+  No, mean score before vs at or after the first automatic onset event of each failed run (onset_any of
+  results/benchmark/actual_failure_candidates.csv), mean score on successes, MSE vs the 20-replay truth for (b) as in amendment 3 C, and one
+  plot per run with both questions, the automatic event times and t_pnr 50 / 70 marked.
+- Models: Qwen/Qwen2.5-VL-7B-Instruct (bf16) and, if it fits one L40S, Qwen/Qwen2.5-VL-32B-Instruct-AWQ (Apache 2.0, 4-bit AWQ, 20.7 GB of
+  weights, fp16 activations), same prompts. The AWQ kernels come from autoawq 0.2.9 installed with --no-deps into a separate folder
+  (~/envs/awq_extra, on PYTHONPATH only for that job), so the Pi0.5 env is not changed. If it does not load or does not fit, the summary
+  says so and only the 7B results are reported. Pilot only, no scale-up.
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.
