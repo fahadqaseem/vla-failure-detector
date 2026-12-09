@@ -13,6 +13,7 @@ Models:
   gru_physvla_frac  GRU 64 over the last 8 queries of [physical signals, PCA 128 of features_mean] -> linear -> sigmoid
   gru_act_frac      GRU 64 over the last 8 queries of FailureSpot's 6 action-consistency values (76_action_consistency.py) -> linear
                     -> sigmoid; Pi0.5 only (OFT: not applicable, one prediction per step; results/plan_dec05_benchmark.md amendment 2)
+  jerk_iso          isotonic fit to recent arm-command jerk, available for both policies
   baselines         const (training mean), progress_iso and timer_iso (steps-since-progress / policy step -> isotonic regression)
 
 Writes OUT/{model}/s{seed}/g{G}.json: per held-out episode the steps, targets, K, predictions and t_pnr under the 50% and 70% rules, plus
@@ -29,13 +30,14 @@ import os
 
 import numpy as np
 import torch
+from arm_command_jerk import arm_command_jerk
 from scipy.stats import beta
 from sklearn.decomposition import PCA
 from sklearn.isotonic import IsotonicRegression
 
 p = argparse.ArgumentParser()
 p.add_argument("--policy", choices=["oft", "pi05"], required=True)
-p.add_argument("--model", required=True, choices=["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "gru_act_frac", "baselines"])
+p.add_argument("--model", required=True, choices=["gru_phys_frac", "safe_lin", "safe_mlp", "safe_lstm", "gru_physvla_frac", "gru_act_frac", "jerk_iso", "baselines"])
 p.add_argument("--held_out", type=int, required=True, help="task held out (0 to 9)")
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--out", required=True)
@@ -183,6 +185,8 @@ def load_episodes(policy):
             source="perturbed" if "perturbed" in ep.files else "natural",
             feat=ep["features_mean"].astype(np.float32), phys=phys,
             progress=steps_since_progress(ep["eef"][q]), timer=q.astype(np.float32)))
+        if args.model == "jerk_iso":
+            episodes[-1]["jerk"] = arm_command_jerk(ep["actions"], q)
         if args.model == "gru_act_frac":
             act = np.load(os.path.join(args.act_dir, eid + ".npz"))["x"].astype(np.float32)
             assert len(act) == len(q), eid
@@ -293,14 +297,31 @@ def train_baseline(name, rows):
     if name == "const":
         c = float((w * y).sum())
         return lambda e: np.full(len(e["steps"]), c, np.float32)
-    key = name.removesuffix("_iso")  # progress or timer
+    key = name.removesuffix("_iso")
     x = np.concatenate([e[key][~np.isnan(e["target"])] for e in rows])
+    if name == "jerk_iso":
+        observed = np.isfinite(x)
+        prior = float((w * y).sum())
+        if not observed.any():
+            return lambda e: np.full(len(e["steps"]), prior, np.float32)
+
+        iso = IsotonicRegression(increasing=True, y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(
+            x[observed], y[observed], sample_weight=w[observed])
+
+        def score(e):
+            visible = np.isfinite(e[key])
+            prediction = np.full(len(e[key]), prior, np.float32)
+            if visible.any():
+                prediction[visible] = iso.predict(e[key][visible])
+            return prediction
+
+        return score
     iso = IsotonicRegression(increasing=True, y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(x, y, sample_weight=w)
     return lambda e: iso.predict(e[key]).astype(np.float32)
 
 
 def fit(name, rows):
-    return train_baseline(name, rows) if name in ("const", "progress_iso", "timer_iso") else train(name, rows, args.seed)
+    return train_baseline(name, rows) if name in ("const", "progress_iso", "timer_iso", "jerk_iso") else train(name, rows, args.seed)
 
 
 # ---- one held-out task ----
@@ -319,6 +340,9 @@ for name in names:
     rows = [dict(eid=e["eid"], task=e["task"], success=e["success"], scanned=e["scanned"], source=e["source"],
                  steps=e["steps"].tolist(), target=[None if np.isnan(t) else float(t) for t in e["target"]], K=e["K"].tolist(),
                  pred=[float(v) for v in score(e)], t50=e["t50"], t70=e["t70"]) for e in test_eps]
+    if name == "jerk_iso":
+        for row, episode in zip(rows, test_eps, strict=True):
+            row["signal_observed"] = np.isfinite(episode["jerk"]).tolist()
     d = os.path.join(args.out, name, f"s{args.seed}")
     os.makedirs(d, exist_ok=True)
     json.dump(dict(policy=args.policy, model=name, seed=args.seed, held_out=args.held_out, counts=counts, rows=rows, calib=calib,
