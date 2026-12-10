@@ -113,11 +113,11 @@ class Policy:
         return self.last_hidden[0].float().cpu().numpy()
 
 
-def make_task(task_id: int):
-    """Returns (env, task_description, initial_states[50]) for a LIBERO-10 task."""
+def make_task(task_id: int, resolution: int = 256):
+    """Returns (env, task_description, initial_states[50]) for a LIBERO-10 task. resolution: camera images (the policy uses 256)."""
     suite = benchmark.get_benchmark_dict()[SUITE]()
     task = suite.get_task(task_id)
-    env, description = get_libero_env(task, MODEL_FAMILY, resolution=256)
+    env, description = get_libero_env(task, MODEL_FAMILY, resolution=resolution)
     return env, description, suite.get_task_init_states(task_id)
 
 

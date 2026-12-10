@@ -92,6 +92,11 @@ for key, name in (("cnode", "collection node"), ("cgpu", "collection GPU"), ("de
 if {r["eid"] for r in rows if r["det"] == "no"} == {r["eid"] for r in rows if r["ds"] == "natural"}:
     lines += ["", "Deterministic kernels at collection and data set \"natural\" are the same split here (every natural run was collected "
               "before the switch, every perturbed run after), so these two factors cannot be told apart."]
+TASK8 = ("Task 8 in its task definition (LIBERO bddl_files/libero_10/KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.bddl, plan amendment 5 C): "
+         "it is the only LIBERO-10 task whose two objects to move are two copies of the same object (moka_pot_1 and moka_pot_2, both of type "
+         "moka_pot), and both must end in the same small cook region of one stove; every other task moves objects of different types. The file "
+         "alone does not show why its runs fail the gate.")
+lines += ["", TASK8]
 
 # rerun on alh6
 rr = {}

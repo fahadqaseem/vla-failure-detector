@@ -43,8 +43,10 @@ p.add_argument("--failed", nargs="+", default=["t00_e33_p0_s2", "t00_e42_n0", "t
 p.add_argument("--successes", nargs="+", default=["t04_e05_p0_s1", "t04_e29_p0_s2", "t04_e37_p0", "t06_e39_n0", "t07_e23_n0"])
 p.add_argument("--frames", default="data/benchmark_frames/oft")
 p.add_argument("--limit", type=int, default=0, help="smoke test: queries per run (0 = all)")
+p.add_argument("--questions", nargs="+", default=["c", "b"], choices=["c", "b"], help="plan amendment 5 A reruns only c")
 p.add_argument("--out", required=True)
 args = p.parse_args()
+QUESTIONS = {k: QUESTIONS[k] for k in args.questions}
 os.makedirs(os.path.join(args.out, "plots"), exist_ok=True)
 cand = {r["episode"]: r for r in csv.DictReader(open("results/benchmark/actual_failure_candidates.csv")) if r["policy"] == "oft"}
 ex = list(csv.DictReader(open("results/benchmark/exclusions.csv")))
@@ -148,7 +150,8 @@ for key in QUESTIONS:
                  f"{mean(bef)} ({len(bef)}) | {mean(aft)} ({len(aft)}) | {mean([r['score'] for r in s])} ({len(s)}) | {mse(rows)} | {mse(f)} | {mse(s)} |")
 lines += ["", "MSE is the point-of-no-return comparison (question b); for question c it is shown only for completeness, its target is the "
           "actual failure, not the replay fraction.", "",
-          "| run | kind | first onset step (event) | t_pnr 50 / 70 | c: before / after onset | b: before / after onset |", "|---|---|---|---|---|---|"]
+          "| run | kind | first onset step (event) | t_pnr 50 / 70 | " + " | ".join(f"{k}: before / after onset" for k in QUESTIONS) + " |",
+          "|---|---|---|---|" + "---|" * len(QUESTIONS)]
 for eid in args.failed + args.successes:
     rows = [r for r in answers if r["eid"] == eid]
     if not rows:
@@ -161,7 +164,7 @@ for eid in args.failed + args.successes:
         cells.append(f"{mean(rk)} / {mean(ra)}")
     ostr = "" if o is None else f"{o} ({r0.get('onset_any_event', '')})"
     lines.append(f"| {eid} | {rows[0]['kind']} | {ostr} | "
-                 f"{r0.get('t_pnr50', '')} / {r0.get('t_pnr70', '')} | {cells[0]} | {cells[1]} |")
+                 f"{r0.get('t_pnr50', '')} / {r0.get('t_pnr70', '')} | " + " | ".join(cells) + " |")
 lines += ["", "Successes have no onset: their whole run is in the before column. Plots: plots/<run>.png (black: 20-replay failure fraction "
           "or success target 0; green: question c; red: question b; gray lines: t_pnr 50 / 70; orange: automatic events, thick = first onset)."]
 open(os.path.join(args.out, "summary.md"), "w").write("\n".join(lines) + "\n")

@@ -12,6 +12,8 @@ drift_q_mm: the largest replayed vs recorded eef distance over the chunk that pr
 An episode whose files exist is skipped, so a requeued job resumes. --shard / --nshards split the list over array tasks.
 
 PNR_POLICY=pi05 python scripts/72_benchmark_render.py --policy pi05
+Higher camera resolution for a few runs (plan amendment 5 A; physics unchanged, only the render size):
+python scripts/72_benchmark_render.py --policy oft --resolution 512 --runs <ids> --no_clips --frames data/benchmark_frames_r512
 """
 
 import argparse
@@ -37,6 +39,8 @@ p.add_argument("--smoke", action="store_true", help="one failed run and one succ
 p.add_argument("--shard", type=int, default=0, help="this job takes episodes shard, shard + nshards, ... of the list")
 p.add_argument("--nshards", type=int, default=1)
 p.add_argument("--no_clips", action="store_true", help="frames only (clips already written)")
+p.add_argument("--resolution", type=int, default=256, help="camera images in pixels (the policy uses 256)")
+p.add_argument("--runs", nargs="+", default=None, help="only these episode ids (failed runs or the drawn successes)")
 p.add_argument("--compare", default=None, help="folder of an earlier frames run: report whether the images are identical")
 args = p.parse_args()
 assert os.environ.get("PNR_POLICY", "oft") == args.policy, "set PNR_POLICY to the policy"
@@ -67,7 +71,7 @@ for task in sorted(n_fail):
     succ += [pool[i] for i in sorted(rng.choice(len(pool), n_fail[task], replace=False))]
 if args.smoke:
     fails, succ = fails[:1], succ[:1]
-elif args.shard == 0:
+elif args.shard == 0 and not args.runs:
     os.makedirs("results/benchmark", exist_ok=True)
     open(f"results/benchmark/frame_successes_{args.policy}.txt", "w").write("\n".join(succ) + "\n")
 print(f"{args.policy}: {len(fails)} failed runs, {len(succ)} successes", flush=True)
@@ -118,6 +122,9 @@ envs = {}
 os.makedirs(os.path.join(args.frames, args.policy), exist_ok=True)
 os.makedirs(args.clips, exist_ok=True)
 todo = [("fail", f) for f in fails] + [("success", f) for f in succ]
+if args.runs:
+    todo = [(k, f) for k, f in todo if os.path.splitext(os.path.basename(f))[0] in args.runs]
+    assert len(todo) == len(args.runs), "some --runs are not in the list"
 for n, (kind, f) in enumerate(todo):
     if n % args.nshards == args.shard:
         eid = os.path.splitext(os.path.basename(f))[0]
@@ -129,7 +136,7 @@ for n, (kind, f) in enumerate(todo):
         ep = dict(np.load(f, allow_pickle=True))
         task, t_end = int(ep["task_id"]), int(ep["t_end"])
         if task not in envs:
-            envs[task] = make_task(task)
+            envs[task] = make_task(task, args.resolution) if args.resolution != 256 else make_task(task)
         env, desc, _ = envs[task]
         steps = [int(s) for s in ep["query_steps"]]
         assert all(s % CHUNK == 0 for s in steps)

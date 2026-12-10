@@ -30,6 +30,8 @@
 
 Deterministic kernels at collection and data set "natural" are the same split here (every natural run was collected before the switch, every perturbed run after), so these two factors cannot be told apart.
 
+Task 8 in its task definition (LIBERO bddl_files/libero_10/KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.bddl, plan amendment 5 C): it is the only LIBERO-10 task whose two objects to move are two copies of the same object (moka_pot_1 and moka_pot_2, both of type moka_pot), and both must end in the same small cook region of one stove; every other task moves objects of different types. The file alone does not show why its runs fail the gate.
+
 ## Same check on the collection node (alh6)
 
 Job 43616117 on alh6 nvidia_l40s: 40 of 40 runs checked (20 failing and 20 passing on alh2 to alh5, the passing ones drawn with default_rng(0)).
