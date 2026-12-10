@@ -32,3 +32,5 @@ MSE is the point-of-no-return comparison (question b); for question c it is show
 | t07_e23_n0 | success |  |  /  | 0.299 / n/a | 0.265 / n/a |
 
 Successes have no onset: their whole run is in the before column. Plots: plots/<run>.png (black: 20-replay failure fraction or success target 0; green: question c; red: question b; gray lines: t_pnr 50 / 70; orange: automatic events, thick = first onset).
+
+Input resolution: these frames are 256 x 256 per view; question c rerun at 512 x 512 in ../resolution.md (plan amendment 5 A).

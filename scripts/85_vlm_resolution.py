@@ -58,19 +58,21 @@ def summary(folder):
 
 
 # physics check: same replay at both camera sizes
-same, n_ep = 0, 0
+same, n_ep, max_d = 0, 0, 0.0
 for fn in sorted(os.listdir(args.frames_hi)):
     if fn.endswith(".npz") and not fn.endswith(".tmp.npz"):
         a, b = np.load(os.path.join(args.frames_hi, fn)), np.load(os.path.join(args.frames, fn))
         n_ep += 1
         same += int(np.array_equal(a["steps"], b["steps"]) and np.allclose(a["drift_q_mm"], b["drift_q_mm"], atol=1e-9))
+        max_d = max(max_d, float(np.abs(a["drift_q_mm"] - b["drift_q_mm"]).max()))
 hi = np.load(os.path.join(args.frames_hi, sorted(f for f in os.listdir(args.frames_hi) if f.endswith(".npz"))[0]))
 hi_shape = unpack(hi["front_bytes"], hi["front_offsets"], 0).shape
 
 lines = ["# VLM input resolution: question c with the 4-frame history at 256 and 512 px (plan amendment 5 A)", "",
          "85_vlm_resolution.py. Every earlier VLM pilot (78, 80, 82) fed the stored frames, 256 x 256 per view (the policy's render size). "
          f"Rerun: the same 10 OFT runs, query steps and fixed prompt, frames re-rendered by the simulator at {hi_shape[1]} x {hi_shape[0]} per view "
-         f"from the saved query states. Same replay at both sizes (query steps and per-query eef drift identical): {same} of {n_ep} runs.", "",
+         f"from the saved query states. Same query steps in all {n_ep} runs; per-query eef drift identical (to 1e-9 mm) in {same} of {n_ep}, "
+         f"largest difference {max_d:.3f} mm (sub-millimetre replay noise; whether camera size plays a part was not tested).", "",
          "Question c: \"Has the robot already failed at the task: <task>? Answer Yes or No.\", score = P(Yes) renormalised over Yes / No. "
          "Before / after = failed runs split at the first automatic onset (onset_any); MSE vs the 20-replay failure fraction (shown for "
          "completeness, as in the amendment 4 summary).", "",

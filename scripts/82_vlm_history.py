@@ -134,7 +134,7 @@ lines = [f"# VLM with a 4-frame history: {args.model}, zero shot, OpenVLA-OFT fr
 for key, q in QUESTIONS.items():
     lines.append(f"- ({key}) {q.replace('{task}', '<task>')}  score = P(Yes)")
 lines += ["", f"Seconds per query (processor + one forward pass): mean {sec.mean():.2f}, median {np.median(sec):.2f}, max {sec.max():.2f}; "
-          f"queries {len(answers)} ({len(answers) // 2} per question).", "",
+          f"queries {len(answers)} ({len(answers) // len(QUESTIONS)} per question).", "",
           "Before / after onset: failed runs only, split at the first automatic onset event (onset_any in actual_failure_candidates.csv); "
           "after = at or after that step.", "",
           "| question | top token Yes or No | P(Yes) min / median / max | failed: mean before onset (n) | failed: mean at or after onset (n) | "
