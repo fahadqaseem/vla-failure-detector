@@ -220,6 +220,20 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
   and progress_iso, seed 0, under the branch's stated rules (budget fixed on the held-out successes of the failure tasks, at most 5% of
   them; warned = strictly before the target), and the paired PNR50 vs strict onset counts from actual_failure_candidates.csv.
 
+## Amendment 6 (Dec 10, fair two-target comparison; written before these jobs)
+
+All in 84_two_target_timing.py (CPU), same seed-0 held-out scores, targets and "warned = alarm at or before the target" as amendment 5 D.
+The conformal table of amendment 5 D stays, renamed "deployable thresholds".
+- Equal false-alarm rate (comparison only, NOT a deployable threshold: it is chosen on the test successes). Per policy and signal, one
+  threshold on all held-out successes (OFT 1071, Pi0.5 928): alarm if the score is above the (k + 1)-th largest per-run max, k =
+  floor(rate x n), so at most k successes alarm (fewer with tied maxima; realized count shown). Rates 5% and 2.5%. Per cell: warned /
+  denominator and median lead for PNR50 and strict onset.
+- Threshold-free view: the same rule for every k from 0 to floor(0.20 n), giving the share of failures warned before PNR50 and before
+  strict onset against the realized false-alarm rate (0 to 20%), one curve per signal, both policies. Area under each curve from 0 to 10%
+  false alarms, divided by 0.10 (so 1 = every failure warned at every rate), step curve (at rate x: the best threshold with realized rate <= x).
+- Output: two_target_timing.md (three sections + the branch-rules section) and two_target_timing.png (deployable bars) plus
+  two_target_curves.png (curves).
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.
