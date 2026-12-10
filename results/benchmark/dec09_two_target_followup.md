@@ -1,5 +1,7 @@
 # Follow-up for the two-target benchmark
 
+The December 11 meeting packet adds the completed K20 check and a comparison using the same held-out timing rules as the main report. [Meeting notes](DEC11_MEETING_NOTES.md)
+
 The benchmark compares how signal families forecast loss of recoverability and detect the first failure event. This update tests arm-command jerk as an action signal and checks what the summary score can hide when successful and failed runs are pooled.
 
 ## Training-label comparison on the archived timelines
@@ -11,7 +13,7 @@ We scored all 11,245 archived failure checkpoints with 20 outcomes each. The mai
 | OpenVLA-OFT, replay-checked | 0.1753 | 0.1521 | 0.1533 |
 | π0.5 | 0.2560 | 0.2162 | 0.2187 |
 
-The mixed fits scored better overall. On failed π0.5 runs, Brier rose from 0.1780 with failure-only training to 0.2051 with the measured mix. On failed OFT runs the corresponding change was 0.1267 to 0.1279. Measured and assumed-success labels gave close overall scores. Report the two outcome groups separately, and treat assigning probability 1 as a training approximation. The success reference still has eight measured draws per checkpoint. Another 12 draws per checkpoint are queued for the matched K20 check. [Full label results](dec09_k20_label_ablation.md)
+The mixed fits scored better overall. On failed π0.5 runs, Brier rose from 0.1780 with failure-only training to 0.2051 with the measured mix. On failed OFT runs the corresponding change was 0.1267 to 0.1279. Measured and assumed-success labels gave close overall scores. Report the two outcome groups separately, and treat assigning probability 1 as a training approximation. The first readout used eight draws per successful checkpoint. The twenty-draw check has since finished. [Initial label results](dec09_k20_label_ablation.md) · [Completed twenty-draw check](dec11_k20_label_ablation.md)
 
 ## Arm-command jerk
 
