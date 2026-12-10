@@ -179,6 +179,47 @@ Signal families: VLA hidden states, action consistency, physical state, VLM on c
   (~/envs/awq_extra, on PYTHONPATH only for that job), so the Pi0.5 env is not changed. If it does not load or does not fit, the summary
   says so and only the 7B results are reported. Pilot only, no scale-up.
 
+## Amendment 5 (Dec 10, next round; written before these jobs)
+
+### A. VLM input resolution
+- Checked before any job: every VLM pilot (78, 80, 82) fed the frames of data/benchmark_frames/oft as stored, 256 x 256 per view (the
+  render size the policy uses, `make_task` resolution 256). That is below 448, so the 4-frame question (c) "already failed?" is rerun once
+  at a higher native render: the same 10 OFT runs, query steps and fixed prompt, frames re-rendered from the saved query states at 512 x 512
+  per view (72_benchmark_render.py --resolution 512 --runs <the 10> --no_clips, 1 L40S, into data/benchmark_frames_r512/oft; rendered by
+  the simulator, not upscaled). Check: the replayed eef drift per query equals the 256 render's (camera size does not touch physics).
+- 82_vlm_history.py --questions c --frames data/benchmark_frames_r512/oft, 7B (bf16) and 32B AWQ, as amendment 4 B.
+- 85_vlm_resolution.py (CPU) writes results/benchmark/vlm_history/resolution.md: per model and resolution the image grid the Qwen
+  processor actually used, mean P(Yes) on failed runs before / at or after the first automatic onset, on successes, and MSE vs the
+  20-replay truth (as in the amendment 4 summary). The amendment 4 summary tables get a pointer line to it.
+
+### B. Spot-check list for the video check (`scripts/86_spotcheck.py`, CPU)
+- 20 failed runs drawn with numpy default_rng(0): 15 OFT from the 116 kept by the gate (sorted ids), 5 Pi0.5 from its 37 (sorted ids).
+- results/benchmark/spotcheck_20.csv: policy, episode, task, clip path (results/benchmark/clips/<policy>_<episode>.mp4), t_end, automatic
+  onset step and type (onset_any and onset_strict of actual_failure_candidates.csv), every automatic event, and empty columns
+  visible_failure_step, matches_auto (yes / no / close), notes. Fahad fills these from the clips.
+
+### C. Task 8 (gate_hardware.md, one line)
+- From LIBERO's task definition (bddl file), no new numbers: what differs in task 8's scene from the other LIBERO-10 tasks.
+
+### D. Two-target timing (`scripts/84_two_target_timing.py`, CPU; results/benchmark/two_target_timing.{md,png})
+- Scores: the existing seed-0 held-out predictions, nothing refit. OFT: data/gt20_gated/regression (116 failures kept by the gate).
+  Pi0.5: data/gt20/regression (37 failures). Signals: gru_phys_frac, gru_physvla_frac, safe_lin, safe_mlp, safe_lstm, gru_act_frac (Pi0.5
+  only), progress_iso, timer_iso.
+- Threshold per held-out task = conformal quantile at alpha 0.05 of the per-run max score of the cross-fitted training-task successes (same
+  as backup.md, which uses 0.025). Alarm = first query step with a score above it. Realized false alarms = held-out successes (all 10 tasks)
+  with any alarm, shown as k / n and %.
+- Target 1, PNR50: failures with t_pnr 50 > 0 (t_pnr 0 runs listed separately). Target 2, first automatic strict onset (onset_strict of
+  actual_failure_candidates.csv: missed grasp, drop or wrong object; stuck ignored): failures that have one (count without one shown).
+  Warned = alarm at or before the target step (the repo's timely rule). Per cell: warned / denominator and the median lead time (target
+  step minus alarm step) over warned runs. Figure: two panels (PNR50, strict onset), one bar per signal and policy.
+
+### E. Review of the branch benchmark/dec08-automatic-results (Sai; read only, no merge, nothing copied into this repo's code)
+- Fahad asked for this review on Dec 10. results/benchmark/review_dec08_branch.md lists where its definitions differ from ours (PNR rule,
+  replay deadline, metrics, task subset, false-alarm budgets, timely rule) and whether its numbers for signals we share agree.
+- Agreement is checked by our own code (84_two_target_timing.py --branch_defs, its own section of two_target_timing.md): gru_physvla_frac
+  and progress_iso, seed 0, under the branch's stated rules (budget fixed on the held-out successes of the failure tasks, at most 5% of
+  them; warned = strictly before the target), and the paired PNR50 vs strict onset counts from actual_failure_candidates.csv.
+
 ## Not in this plan
 
 No change to the PNR definition or defaults, no new replays, no training. Manual failure labels are done by Fahad from the clips.
